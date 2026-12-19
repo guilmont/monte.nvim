@@ -16,9 +16,11 @@ A minimal Neovim setup with VS Code-like editing, solid LSP defaults, and custom
 
 ## Prerequisites
 
-- Neovim 0.9+
+- Neovim 0.12+
 - Git
-- A C compiler or `make` for `telescope-fzf-native`
+- A C compiler (for Treesitter parsers) and `make` (for `telescope-fzf-native`)
+- `tree-sitter-cli` 0.26.1+ to build Treesitter parsers. Install it with your package manager (for example `pacman -S tree-sitter-cli` or `brew install tree-sitter-cli`), not npm
+- `curl` and `tar` to download Treesitter parsers
 - Optional: `ripgrep` for Telescope live grep
 - Optional: `p4` for Perforce support
 - Optional: `lazygit` for Git TUI integration
@@ -310,6 +312,12 @@ The theme is configured in [lua/plugins/colors.lua](lua/plugins/colors.lua). Cha
 - Check `p4 info`
 - Check `p4 login -s`
 - Verify `P4PORT`, `P4CLIENT`, and `P4USER`
+
+### Treesitter
+
+- Run `:checkhealth nvim-treesitter` to check the `tree-sitter` CLI, the C compiler, and installed parsers
+- If parsers fail with `ENOENT ... 'tree-sitter'`, install `tree-sitter-cli`, then run `:TSUpdate`
+- This config uses the `main` branch of nvim-treesitter. Parsers for other languages are installed automatically the first time you open a file of that type
 
 ### Git / lazygit
 
