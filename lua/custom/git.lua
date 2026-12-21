@@ -450,10 +450,25 @@ local function open_lazygit()
         return
     end
 
+    -- Never open the terminal in Neo-tree or a float: Neo-tree swaps any other
+    -- buffer out of its window, which would leave termopen on the tree buffer.
     local term_win = utils.get_current_window()
+    if not utils.is_real_window(term_win) then
+        term_win = utils.find_alternate_real_window(term_win)
+        if term_win then
+            utils.set_current_window(term_win)
+        end
+    end
     local previous_buf = vim.api.nvim_get_current_buf()
 
-    vim.cmd('enew')
+    if term_win then
+        vim.cmd('enew')
+    else
+        -- No real window in this tab: open one, so lazygit gets a window of its own.
+        vim.cmd('botright vnew')
+        term_win = utils.get_current_window()
+        previous_buf = nil
+    end
     local term_buf = vim.api.nvim_get_current_buf()
     vim.bo[term_buf].bufhidden = 'wipe'
     local term_name = 'lazygit://' .. root
@@ -471,7 +486,7 @@ local function open_lazygit()
                 end
                 -- Put back the buffer lazygit replaced, so a split stays open.
                 -- The Git buffer is deleted below, so it falls back to dismiss.
-                if vim.api.nvim_buf_is_valid(previous_buf) and win == term_win then
+                if previous_buf and vim.api.nvim_buf_is_valid(previous_buf) and win == term_win then
                     vim.api.nvim_win_set_buf(win, previous_buf)
                 else
                     utils.dismiss_buffer_window(win, term_buf)
@@ -481,7 +496,7 @@ local function open_lazygit()
     })
     vim.cmd('startinsert')
 
-    if previous_buf == cached_buf then
+    if previous_buf and previous_buf == cached_buf then
         pcall(vim.api.nvim_buf_delete, previous_buf, { force = true })
     end
 end

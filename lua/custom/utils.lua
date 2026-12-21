@@ -211,6 +211,12 @@ local function is_neotree_window(winid)
     return vim.bo[bufnr].filetype == 'neo-tree'
 end
 
+-- A real window is a valid, non-floating, non-Neo-tree window: one a new
+-- buffer can be shown in without a plugin swapping it back out.
+function M.is_real_window(winid)
+    return M.is_window_valid(winid) and not is_floating_window(winid) and not is_neotree_window(winid)
+end
+
 -- Count real (non-floating, non-Neo-tree) windows in a tabpage (0 = current).
 local function count_real_windows(tabpage)
     local count = 0
