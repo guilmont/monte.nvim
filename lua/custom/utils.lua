@@ -431,6 +431,49 @@ function M.dismiss_buffer_window(winid, bufnr)
     end
 end
 
+-- :bdelete that keeps the layout's last editor window: plain :bd closes every
+-- window showing the buffer, and once only Neo-tree is left that quits Neovim.
+-- A window that is the last real one of its tabpage switches to the previous
+-- buffer (or an empty one) instead; other windows close as usual.
+function M.delete_buffer(bufnr, force)
+    if not vim.api.nvim_buf_is_valid(bufnr) then
+        return
+    end
+    if vim.bo[bufnr].modified and not force then
+        error(string.format('E89: No write since last change for buffer %d (add ! to override)', bufnr), 0)
+    end
+
+    -- Per tabpage: if every real window shows the buffer, keep one of them
+    -- (the current one when possible) and switch it to another buffer.
+    local shown = {}
+    for _, winid in ipairs(vim.fn.win_findbuf(bufnr)) do
+        if M.is_real_window(winid) then
+            local tab = vim.api.nvim_win_get_tabpage(winid)
+            shown[tab] = shown[tab] or {}
+            table.insert(shown[tab], winid)
+        end
+    end
+    local current = vim.api.nvim_get_current_win()
+    for tab, wins in pairs(shown) do
+        if #wins == count_real_windows(tab) then
+            local keep = vim.tbl_contains(wins, current) and current or wins[1]
+            vim.api.nvim_win_call(keep, function()
+                local replacement = get_replacement_buffer(keep, bufnr)
+                if replacement then
+                    vim.api.nvim_win_set_buf(keep, replacement)
+                else
+                    vim.cmd('enew')
+                end
+            end)
+            vim.w[keep].previous_normal_buffer = nil
+        end
+    end
+
+    if vim.api.nvim_buf_is_valid(bufnr) then
+        vim.cmd((force and 'bdelete! ' or 'bdelete ') .. bufnr)
+    end
+end
+
 -- Get the current window ID.
 function M.get_current_window()
     return vim.api.nvim_get_current_win()

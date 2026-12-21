@@ -54,3 +54,23 @@ vim.keymap.set('n', '<M-Del>', '"_dw', { silent = true, desc = 'Delete next word
 vim.keymap.set('n', '<M-BS>', '"_db', { silent = true, desc = 'Delete previous word' })
 vim.keymap.set('i', '<M-Del>', '<C-o>"_dw', { silent = true, desc = 'Delete next word' })
 vim.keymap.set('i', '<M-BS>', '<C-o>"_db', { silent = true, desc = 'Delete previous word' })
+
+-- ============================================================================
+-- :bd / :bdelete keep the last editor window (see utils.delete_buffer)
+-- ============================================================================
+vim.api.nvim_create_user_command('Bdelete', function(opts)
+  local bufnr = opts.args == '' and vim.api.nvim_get_current_buf() or vim.fn.bufnr(tonumber(opts.args) or opts.args)
+  if bufnr < 1 then
+    vim.notify('E94: No matching buffer for ' .. opts.args, vim.log.levels.ERROR)
+    return
+  end
+  local ok, err = pcall(require('custom.utils').delete_buffer, bufnr, opts.bang)
+  if not ok then
+    vim.notify(tostring(err), vim.log.levels.ERROR)
+  end
+end, { bang = true, nargs = '?', complete = 'buffer', desc = 'Delete buffer, keeping the window' })
+
+for _, name in ipairs({ 'bd', 'bdelete' }) do
+  vim.cmd(string.format(
+    "cnoreabbrev <expr> %s (getcmdtype() ==# ':' && getcmdline() ==# '%s') ? 'Bdelete' : '%s'", name, name, name))
+end

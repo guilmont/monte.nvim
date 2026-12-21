@@ -261,6 +261,52 @@ test('drop_buffers_of_missing_files drops unmodified buffers of deleted files', 
     eq(vim.api.nvim_buf_is_loaded(a), true, 'existing file buffer kept')
 end)
 
+test('delete_buffer keeps the last window, showing the previous buffer', function()
+    edit('a.txt')
+    edit('b.txt')
+    local b = vim.api.nvim_get_current_buf()
+    local win = vim.api.nvim_get_current_win()
+    utils.delete_buffer(b, false)
+    eq(vim.api.nvim_win_is_valid(win), true, 'window still open')
+    eq(vim.fs.basename(vim.api.nvim_buf_get_name(0)), 'a.txt', 'previous buffer shown')
+    eq(vim.bo[b].buflisted, false, 'buffer deleted')
+end)
+
+test('delete_buffer leaves an empty buffer when nothing else is open', function()
+    edit('a.txt')
+    local a = vim.api.nvim_get_current_buf()
+    utils.delete_buffer(a, false)
+    eq(vim.api.nvim_buf_get_name(0), '', 'empty buffer shown')
+    eq(vim.bo[a].buflisted, false, 'buffer deleted')
+end)
+
+test('delete_buffer keeps one window when the buffer fills every window', function()
+    edit('a.txt')
+    edit('b.txt')
+    vim.cmd('vsplit')
+    utils.delete_buffer(vim.api.nvim_get_current_buf(), false)
+    eq(#vim.api.nvim_tabpage_list_wins(0), 1, 'one window left')
+    eq(vim.fs.basename(vim.api.nvim_buf_get_name(0)), 'a.txt', 'previous buffer shown')
+end)
+
+test('delete_buffer closes the window when another one stays', function()
+    edit('a.txt')
+    vim.cmd('vsplit ' .. vim.fn.fnameescape(dir .. '/b.txt'))
+    utils.delete_buffer(vim.api.nvim_get_current_buf(), false)
+    eq(#vim.api.nvim_tabpage_list_wins(0), 1, 'one window left')
+    eq(vim.fs.basename(vim.api.nvim_buf_get_name(0)), 'a.txt', 'other window kept')
+end)
+
+test('delete_buffer refuses a modified buffer without force', function()
+    edit('a.txt')
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { 'changed' })
+    local a = vim.api.nvim_get_current_buf()
+    eq(pcall(utils.delete_buffer, a, false), false, 'refused')
+    eq(vim.bo[a].buflisted, true, 'buffer kept')
+    utils.delete_buffer(a, true)
+    eq(vim.bo[a].buflisted, false, 'deleted with force')
+end)
+
 -- ============================================================================
 -- Runner
 -- ============================================================================
