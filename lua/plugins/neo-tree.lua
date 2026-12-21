@@ -16,6 +16,14 @@ return {
     close_if_last_window = true,
     filesystem = {
       use_libuv_file_watcher = true,
+      -- Keep Neo-tree's root and Vim's cwd in sync (sidebar uses :tcd).
+      bind_to_cwd = true,
+      window = {
+        mappings = {
+          ['.'] = 'set_root', -- cd into the directory under the cursor (file -> its parent)
+          ['<bs>'] = 'navigate_up', -- cd to the parent directory
+        },
+      },
     },
   },
 }
