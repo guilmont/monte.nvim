@@ -508,6 +508,29 @@ test(':P4Rename refuses a buffer with unsaved changes', function()
     eq(notified('unsaved changes'), true, 'notified')
 end)
 
+test('file commands on a buffer that is not a file warn and run no p4', function()
+    reset('custom')
+    workspace({})
+    -- Stand-in for a Neo-tree sidebar: a nofile buffer whose name looks like a path
+    vim.cmd('topleft vnew')
+    vim.bo.buftype = 'nofile'
+    vim.bo.filetype = 'neo-tree'
+    vim.api.nvim_buf_set_name(0, 'neo-tree filesystem [1]')
+    local tree_buf = vim.api.nvim_get_current_buf()
+    input_answer = root .. '/src/renamed.c'
+    for _, cmd in ipairs({ 'P4Edit', 'P4Add', 'P4Revert', 'P4Delete', 'P4Rename', 'P4Diff' }) do
+        notifications = {}
+        prompts = {}
+        local ok, err = pcall(vim.cmd, cmd)
+        eq(ok, true, cmd .. ' no error: ' .. tostring(err))
+        eq(notifications, { 'Perforce: no file in current buffer' }, cmd .. ' notifications')
+        eq(#prompts, 0, cmd .. ' prompts')
+    end
+    eq(p4_log(), {}, 'no p4 calls')
+    eq(vim.api.nvim_get_current_buf(), tree_buf, 'still on the tree buffer')
+    eq(#vim.api.nvim_list_wins(), 3, 'window count')
+end)
+
 -- Ranges and errors -------------------------------------------------------------
 
 local two_cls = {

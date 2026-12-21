@@ -120,8 +120,23 @@ local function notify_output(result)
     vim.notify('Perforce: ' .. url_decode(result[1] or ''), vim.log.levels.INFO)
 end
 
+-- The current buffer's file, or nil (with a warning) when the buffer is not a
+-- file: Neo-tree, the Perforce window, a terminal, an unnamed buffer. Its name
+-- would otherwise be passed to p4 as a path. The file need not exist on disk
+-- (a file opened for delete can still be reverted).
+local function current_file()
+    local file = vim.fn.expand('%:p')
+    if vim.bo.buftype ~= '' or file == '' then
+        vim.notify('Perforce: no file in current buffer', vim.log.levels.WARN)
+        return nil
+    end
+    return file
+end
+
 local function p4_edit()
-    local result = p4_or_notify({cmd = 'edit', filepath = vim.fn.expand('%:p')})
+    local file = current_file()
+    if not file then return end
+    local result = p4_or_notify({cmd = 'edit', filepath = file})
     if result then
         notify_output(result)
         vim.bo.readonly = false
@@ -129,7 +144,8 @@ local function p4_edit()
 end
 
 local function p4_add()
-    local file = vim.fn.expand('%:p')
+    local file = current_file()
+    if not file then return end
     -- p4 add takes literal local names, and needs -f to accept @#%* in them
     -- (it then stores them encoded in the depot)
     local wildcards = file:find('[@#%%*]') ~= nil
@@ -140,7 +156,8 @@ local function p4_add()
 end
 
 local function p4_revert()
-    local file = vim.fn.expand('%:p')
+    local file = current_file()
+    if not file then return end
     utils.confirm('Revert ' .. file .. '? (y/N): ', function()
         local result = p4_or_notify({cmd = 'revert', filepath = file})
         if result then
@@ -152,7 +169,8 @@ local function p4_revert()
 end
 
 local function p4_delete()
-    local file = vim.fn.expand('%:p')
+    local file = current_file()
+    if not file then return end
     utils.confirm('Delete ' .. file .. '? (y/N): ', function()
         if p4_or_notify({cmd = 'delete', filepath = file}) then
             vim.notify('Perforce: File marked for delete', vim.log.levels.INFO)
@@ -163,7 +181,8 @@ local function p4_delete()
 end
 
 local function p4_rename()
-    local filepath = vim.fn.expand('%:p')
+    local filepath = current_file()
+    if not filepath then return end
     -- The buffer is replaced by the new path, so unsaved changes would be lost
     if vim.bo.modified then
         vim.notify('Perforce: ' .. vim.fn.fnamemodify(filepath, ':t') .. ' has unsaved changes, write it before renaming', vim.log.levels.WARN)
@@ -210,7 +229,9 @@ local function p4_vdiffsplit(file)
 end
 
 local function diff_current_file()
-    local ok, err = pcall(p4_vdiffsplit, vim.fn.expand('%:p'))
+    local file = current_file()
+    if not file then return end
+    local ok, err = pcall(p4_vdiffsplit, file)
     if not ok then
         utils.notify_error('Perforce: ', err)
     end
