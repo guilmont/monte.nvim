@@ -3,6 +3,12 @@
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 
+-- Disable netrw (Neo-tree replaces it). On `nvim <dir>` it runs :lcd in the window,
+-- which then ignores the :tcd done when Neo-tree's root changes (so :Run would too).
+-- NOTE: Must happen before runtime plugins are loaded
+vim.g.loaded_netrw = 1
+vim.g.loaded_netrwPlugin = 1
+
 -- Set to true if you have a Nerd Font installed and selected in the terminal
 vim.g.have_nerd_font = true
 
